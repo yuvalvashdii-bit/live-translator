@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>מתרגם חי | Live Translator</title>
+<style>
+:root {
+  --purple: #534AB7;
+  --purple-light: #EEEDFE;
+  --purple-mid: #AFA9EC;
+  --purple-dark: #26215C;
+  --pink: #D4537E;
+  --green: #3B6D11;
+  --green-bg: #EAF3DE;
+  --bg: #F0EFE9;
+  --card: #ffffff;
+  --text: #1a1a1a;
+  --text2: #666;
+  --text3: #aaa;
+  --border: #e8e8e8;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100dvh; overscroll-behavior: none; }
+
+/* SCREENS */
+.screen { display: none; flex-direction: column; min-height: 100dvh; }
+.screen.active { display: flex; }
+
+/* HOME */
+#s-home { align-items: center; justify-content: center; padding: 2rem 1.5rem; background: var(--bg); }
+.logo-wrap { width: 88px; height: 88px; border-radius: 50%; background: var(--purple-light); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; }
+.logo-wrap svg { width: 42px; height: 42px; stroke: var(--purple); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.home-title { font-size: 28px; font-weight: 700; text-align: center; color: var(--text); letter-spacing: -0.5px; }
+.home-sub { font-size: 15px; color: var(--text2); text-align: center; margin: 8px 0 2.5rem; line-height: 1.5; }
+.btn-xl { width: 100%; max-width: 360px; padding: 18px 20px; border-radius: var(--radius); border: none; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: transform 0.12s, opacity 0.12s; margin-bottom: 12px; }
+.btn-xl:active { transform: scale(0.96); opacity: 0.85; }
+.btn-xl svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.btn-mgr { background: var(--purple); color: white; }
+.btn-worker { background: var(--card); color: var(--purple); border: 2px solid var(--purple-mid); }
+.setup-note { font-size: 12px; color: var(--text3); text-align: center; margin-top: 1.5rem; padding: 10px 16px; background: white; border-radius: var(--radius-sm); border: 1px solid var(--border); max-width: 360px; line-height: 1.5; }
+.setup-note a { color: var(--purple); }
+.setup-note b { color: var(--text); }
+
+/* TOPBAR */
+.topbar { padding: 14px 16px 12px; background: white; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.back-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--purple); padding: 4px 8px 4px 0; line-height: 1; }
+.topbar-info { flex: 1; min-width: 0; }
+.topbar-title { font-size: 17px; font-weight: 700; color: var(--text); }
+.topbar-sub { font-size: 12px; color: var(--text3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge-live { background: var(--green-bg); color: var(--green); border-radius: 20px; padding: 5px 11px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.badge-off { background: #f0f0f0; color: #888; border-radius: 20px; padding: 5px 11px; font-size: 12px; flex-shrink: 0; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #639922; }
+.dot.pulse { animation: blink 1.3s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* CONTENT */
+.content { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; }
+
+/* CARD */
+.card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); }
+.card-lbl { font-size: 12px; color: var(--text3); font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.card-lbl svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.card-body { font-size: 17px; color: var(--text); line-height: 1.55; min-height: 48px; }
+.card-body.ph { color: var(--text3); font-style: italic; font-size: 15px; }
+
+.trans-card { background: var(--purple-light); border-color: var(--purple-mid); }
+.trans-card .card-lbl { color: var(--purple); }
+.trans-card .card-body { color: var(--purple-dark); font-size: 23px; font-weight: 500; line-height: 1.4; }
+.trans-card .card-body.ph { color: var(--purple-mid); font-size: 16px; font-weight: 400; font-style: italic; }
+
+/* QR */
+.qr-card { text-align: center; }
+.qr-box { display: flex; justify-content: center; padding: 10px 0 6px; }
+.qr-box img, .qr-box canvas { border-radius: var(--radius-sm); display: block; }
+.session-code { font-family: 'Courier New', monospace; font-size: 30px; letter-spacing: 7px; color: var(--purple); font-weight: 800; margin: 10px 0 4px; }
+.qr-hint { font-size: 12px; color: var(--text3); margin-bottom: 12px; }
+.share-btn { width: 100%; padding: 13px; border-radius: var(--radius-sm); border: 2px solid var(--purple-mid); background: white; color: var(--purple); font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s; }
+.share-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.share-btn:active { background: var(--purple-light); }
+
+/* LANG TOGGLE */
+.lang-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.lang-btn { flex: 1; padding: 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: white; font-size: 14px; font-weight: 600; cursor: pointer; color: #888; transition: all 0.15s; }
+.lang-btn.active { background: var(--purple-light); border-color: var(--purple-mid); color: var(--purple-dark); }
+
+/* MIC */
+.mic-section { text-align: center; padding: 20px 0 16px; }
+.mic-btn { width: 88px; height: 88px; border-radius: 50%; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s; }
+.mic-btn svg { width: 36px; height: 36px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mic-btn.idle { background: var(--purple); color: white; }
+.mic-btn.recording { background: var(--pink); color: white; animation: mic-pulse 1.4s infinite; }
+.mic-btn.disabled { background: #eee; color: #ccc; cursor: not-allowed; }
+.mic-btn:not(.disabled):active { transform: scale(0.93); }
+@keyframes mic-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+.mic-lbl { font-size: 14px; color: var(--text2); margin-top: 12px; }
+.wave { display: inline-flex; gap: 3px; align-items: flex-end; height: 18px; vertical-align: middle; margin-right: 5px; }
+.wave span { width: 3px; border-radius: 3px; background: var(--pink); animation: wb 0.9s infinite ease-in-out; }
+.wave span:nth-child(2){animation-delay:.15s} .wave span:nth-child(3){animation-delay:.3s}
+@keyframes wb{0%,100%{height:4px}50%{height:17px}}
+
+/* CONNECT FORM */
+.code-input { width: 100%; text-align: center; font-size: 30px; letter-spacing: 6px; font-family: 'Courier New', monospace; font-weight: 800; color: var(--purple); border: 2px solid var(--purple-mid); border-radius: var(--radius-sm); padding: 16px 12px; text-transform: uppercase; background: white; outline: none; transition: border-color 0.2s; }
+.code-input:focus { border-color: var(--purple); }
+.connect-btn { width: 100%; padding: 16px; border-radius: var(--radius-sm); border: none; background: var(--purple); color: white; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.15s; }
+.connect-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.connect-btn:active { opacity: 0.8; }
+
+/* TOAST / ERROR */
+.toast { border-radius: var(--radius-sm); padding: 12px 14px; font-size: 14px; margin-bottom: 12px; line-height: 1.4; }
+.toast.err { background: #FCEBEB; border: 1px solid #F09595; color: #791F1F; }
+.toast.info { background: #E6F1FB; border: 1px solid #85B7EB; color: #0C447C; }
+
+/* CONNECTING */
+.connecting { text-align: center; padding: 3rem 1rem; }
+.spinner { width: 44px; height: 44px; border: 3px solid var(--purple-light); border-top-color: var(--purple); border-radius: 50%; animation: spin 0.75s linear infinite; margin: 0 auto 1rem; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.connecting p { font-size: 15px; color: var(--text2); }
+
+/* HISTORY */
+.hist-lbl { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin: 4px 0 8px; }
+.hist-item { padding: 10px 0; border-top: 1px solid #f0f0f0; }
+.hist-orig { font-size: 12px; color: var(--text3); margin-bottom: 3px; }
+.hist-trans { font-size: 15px; color: var(--text); }
+
+/* BOTTOM */
+.bottom-bar { padding: 12px 14px; background: white; border-top: 1px solid var(--border); flex-shrink: 0; }
+.disc-btn { width: 100%; padding: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #f8f8f8; color: #888; font-size: 14px; cursor: pointer; font-weight: 500; }
+
+/* FEED / TRANSCRIPT */
+.feed-item { padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+.feed-item:last-child { border-bottom: none; }
+.feed-time { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+.feed-orig { font-size: 13px; color: #999; line-height: 1.4; margin-bottom: 6px; }
+.feed-trans { font-size: 18px; color: var(--purple-dark); font-weight: 500; line-height: 1.45; }
+.feed-trans-card { background: var(--purple-light); border: 1px solid var(--purple-mid); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 10px; }
+.feed-trans-card.latest { box-shadow: 0 0 0 2px var(--purple); }
+.feed-trans-card .feed-time { color: var(--purple); }
+.feed-trans-card .feed-orig { color: #6f68b0; }
+.feed-trans-card .feed-trans { color: var(--purple-dark); }
+
+/* FIREBASE SETUP MODAL */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 100; }
+.modal { background: white; border-radius: 20px 20px 0 0; padding: 24px 20px 32px; width: 100%; max-width: 480px; }
+.modal h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.modal p { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 14px; }
+.modal ol { padding-right: 20px; font-size: 14px; color: var(--text2); line-height: 2; margin-bottom: 16px; }
+.modal ol a { color: var(--purple); }
+.field-lbl { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 5px; margin-top: 10px; }
+.field-input { width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; font-family: 'Courier New', monospace; outline: none; color: var(--text); }
+.field-input:focus { border-color: var(--purple); }
+.modal-btn { width: 100%; padding: 15px; border-radius: var(--radius-sm); border: none; background: var(--purple); color: white; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 16px; }
+.modal-btn:active { opacity: 0.85; }
+.modal-skip { width: 100%; padding: 12px; background: none; border: none; color: var(--text3); font-size: 14px; cursor: pointer; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ======= HOME ======= -->
+<div class="screen active" id="s-home">
+  <div style="text-align:center; padding: 3rem 2rem 2rem; max-width:400px; margin:0 auto; width:100%;">
+    <div class="logo-wrap">
+      <svg viewBox="0 0 24 24"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+    </div>
+    <h1 class="home-title">מתרגם חי</h1>
+    <p class="home-sub">המנהל מדבר עברית —<br>הצוות רואה תרגום בטלפון</p>
+
+    <button class="btn-xl btn-mgr" onclick="goManager()">
+      <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      אני המנהל — מתחיל שידור
+    </button>
+
+    <button class="btn-xl btn-worker" onclick="goViewer()">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      אני עובד — ראה תרגום
+    </button>
+
+    <div class="setup-note" id="firebase-status-note" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ======= MANAGER ======= -->
+<div class="screen" id="s-manager">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="topbar-info">
+      <div class="topbar-title">מסך מנהל</div>
+      <div class="topbar-sub" id="mgr-code-display">קוד: —</div>
+    </div>
+    <div id="mgr-badge" class="badge-off">לא פעיל</div>
+  </div>
+
+  <div class="content">
+    <div id="mgr-toast" class="toast err" style="display:none"></div>
+
+    <div class="card qr-card">
+      <div class="card-lbl">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/></svg>
+        שלח לעובדים לסריקה
+      </div>
+      <div class="qr-box" id="qr-container"></div>
+      <div class="session-code" id="session-code-display"></div>
+      <div class="qr-hint">סרוק → מחובר אוטומטית לשידור</div>
+      <button class="share-btn" onclick="shareLink()">
+        <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        שלח קישור ישיר לעובדים
+      </button>
+    </div>
+
+    <div class="lang-row">
+      <button class="lang-btn active" onclick="setMgrLang('ru')" id="m-ru">🇷🇺 רוסית</button>
+      <button class="lang-btn" onclick="setMgrLang('en')" id="m-en">🇺🇸 אנגלית</button>
+    </div>
+
+    <div class="card" style="padding-bottom:10px">
+      <div class="card-lbl">
+        <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        מקשיב כרגע (עברית)
+      </div>
+      <div class="card-body ph" id="mgr-orig">לחץ על המיקרופון ודבר...</div>
+    </div>
+
+    <div class="mic-section" style="padding:12px 0 20px">
+      <button class="mic-btn disabled" id="mgr-mic" onclick="toggleMic()" disabled>
+        <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <div class="mic-lbl" id="mgr-mic-lbl">טוען...</div>
+    </div>
+
+    <div class="hist-lbl" style="display:flex;justify-content:space-between;align-items:center">
+      <span>תמלול מלא של השידור</span>
+      <button onclick="clearTranscript()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer">נקה</button>
+    </div>
+    <div class="card" style="padding:6px 16px" id="mgr-feed-card">
+      <div id="mgr-feed"></div>
+      <div class="card-body ph" id="mgr-feed-empty">עדיין לא דובר כלום בשידור זה...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ======= VIEWER ======= -->
+<div class="screen" id="s-viewer">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">←</button>
+    <div class="topbar-info">
+      <div class="topbar-title">מסך עובד</div>
+      <div class="topbar-sub" id="viewer-sub">ממתין לחיבור</div>
+    </div>
+    <div id="viewer-badge" class="badge-off" style="display:none">🔴 חי</div>
+  </div>
+
+  <div class="content">
+    <!-- FORM -->
+    <div id="viewer-form">
+      <div class="card" style="margin-top:8px">
+        <div class="card-lbl">הכנס קוד מהמנהל (6 ספרות)</div>
+        <input class="code-input" type="text" id="viewer-code" placeholder="ABC123" maxlength="6" autocomplete="off" autocorrect="off" spellcheck="false" oninput="this.value=this.value.toUpperCase()">
+        <button class="connect-btn" onclick="connectViewer()">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14"/><polyline points="12 5 19 12 12 19"/></svg>
+          התחבר לשידור
+        </button>
+      </div>
+      <div id="viewer-toast" class="toast err" style="display:none"></div>
+    </div>
+
+    <!-- CONNECTING -->
+    <div id="viewer-connecting" style="display:none" class="connecting">
+      <div class="spinner"></div>
+      <p>מתחבר...</p>
+    </div>
+
+    <!-- LIVE -->
+    <div id="viewer-live" style="display:none">
+      <div class="lang-row">
+        <button class="lang-btn active" onclick="setViewerLang('ru')" id="v-ru">🇷🇺 רוסית</button>
+        <button class="lang-btn" onclick="setViewerLang('en')" id="v-en">🇺🇸 אנגלית</button>
+      </div>
+      <div id="viewer-waiting" class="card-body ph" style="padding:8px 4px">ממתין לדיבור מהמנהל...</div>
+      <div id="viewer-feed"></div>
+    </div>
+  </div>
+
+  <div class="bottom-bar" id="viewer-bottom" style="display:none">
+    <button class="disc-btn" onclick="disconnectViewer()">נתק מהשידור</button>
+  </div>
+</div>
+
+<!-- ======= FIREBASE SETUP MODAL ======= -->
+<div class="modal-bg" id="firebase-modal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <h2>🔥 הגדרת Firebase</h2>
+    <p>Firebase מאפשר סינכרון אמיתי בין כל הטלפונים בחינם. הגדרה חד-פעמית — 5 דקות:</p>
+    <ol>
+      <li>כנס ל־<a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a></li>
+      <li>צור פרויקט חדש (ללא Analytics)</li>
+      <li>לחץ "Realtime Database" ← "Create database" ← בחר אזור ← <b>Start in test mode</b></li>
+      <li>לחץ על גלגל השיניים ← "Project settings" ← "Your apps" ← "Web" (&lt;/&gt;)</li>
+      <li>העתק את ה-<b>databaseURL</b> (נראה כך: <code style="font-size:11px">https://xxx.firebaseio.com</code>)</li>
+    </ol>
+
+    <div class="field-lbl">Database URL</div>
+    <input class="field-input" id="fb-url" type="url" placeholder="https://my-project-default-rtdb.firebaseio.com">
+
+    <button class="modal-btn" onclick="saveFirebaseConfig()">שמור והתחבר</button>
+    <button class="modal-skip" onclick="document.getElementById('firebase-modal').style.display='none'">ביטול</button>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getDatabase, ref, set, push, onValue, off } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+// ── state ──
+let db = null, fbApp = null;
+let mgrLang = 'ru', viewerLang = 'ru';
+let recognition = null, isListening = false;
+let sessionCode = '', viewerCode = '';
+let viewerRef = null, viewerListener = null;
+
+// ── firebase config ──
+// כתובת ה-Firebase מוטבעת כאן כך שכל מי שפותח את הלינק (מנהל או עובד) מחובר אוטומטית
+const HARDCODED_FB_URL = 'https://translate-3bcbe-default-rtdb.firebaseio.com/';
+
+function loadFbUrl() { return HARDCODED_FB_URL || localStorage.getItem('fb_database_url') || ''; }
+function saveFbUrl(url) { localStorage.setItem('fb_database_url', url); }
+
+window.showFirebaseSetup = function() {
+  document.getElementById('fb-url').value = loadFbUrl();
+  document.getElementById('firebase-modal').style.display = 'flex';
+};
+
+window.saveFirebaseConfig = function() {
+  const url = document.getElementById('fb-url').value.trim();
+  if (!url || !url.includes('firebaseio.com')) {
+    alert('הכנס URL תקין של Firebase Realtime Database'); return;
+  }
+  saveFbUrl(url);
+  initFirebase(url);
+  document.getElementById('firebase-modal').style.display = 'none';
+  updateHomeNote();
+};
+
+function initFirebase(url) {
+  try {
+    if (fbApp) fbApp.delete();
+  } catch(e) {}
+  try {
+    fbApp = initializeApp({ databaseURL: url }, 'app-' + Date.now());
+    db = getDatabase(fbApp);
+    console.log('Firebase connected:', url);
+  } catch(e) {
+    console.error('Firebase init error:', e);
+    db = null;
+  }
+}
+
+function updateHomeNote() {
+  const note = document.getElementById('firebase-status-note');
+  const url = loadFbUrl();
+  if (url && db) {
+    note.innerHTML = '<b style="color:var(--green)">✅ Firebase מחובר</b><br>' +
+      '<span style="font-size:11px;color:var(--text3)">' + url.replace('https://','') + '</span><br><br>' +
+      '<button onclick="showFirebaseSetup()" style="background:none;border:1px solid var(--border);padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--text2)">שנה הגדרות</button>';
+  } else {
+    note.innerHTML = '<b>⚙️ Firebase לא מוגדר</b><br>לחץ להתחברות חינמית — תוך 5 דקות<br><br>' +
+      '<button onclick="showFirebaseSetup()" style="background:var(--purple);color:white;border:none;padding:8px 18px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;">הגדרות Firebase</button>';
+  }
+}
+
+// ── nav ──
+window.goHome = function() {
+  stopAll();
+  showScreen('s-home');
+};
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function randCode() {
+  return Math.random().toString(36).substring(2,8).toUpperCase();
+}
+
+// ── MANAGER ──
+window.goManager = function() {
+  if (!db) { showFirebaseSetup(); return; }
+  sessionCode = randCode();
+  document.getElementById('mgr-code-display').textContent = 'קוד: ' + sessionCode;
+  document.getElementById('session-code-display').textContent = sessionCode;
+  showScreen('s-manager');
+  buildQR();
+  initRecognition();
+};
+
+function buildQR() {
+  const el = document.getElementById('qr-container');
+  el.innerHTML = '';
+  const url = window.location.href.split('?')[0] + '?session=' + sessionCode;
+  try {
+    new QRCode(el, { text: url, width: 200, height: 200, colorDark: '#26215C', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  } catch(e) {
+    el.innerHTML = `<div style="width:200px;height:200px;background:var(--purple-light);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--purple);text-align:center;padding:20px;line-height:1.5">לא ניתן ליצור QR<br><b>השתמש בקוד: ${sessionCode}</b></div>`;
+  }
+}
+
+window.shareLink = function() {
+  const url = window.location.href.split('?')[0] + '?session=' + sessionCode;
+  if (navigator.share) {
+    navigator.share({ title: 'מתרגם חי', text: 'קוד: ' + sessionCode, url });
+  } else {
+    navigator.clipboard.writeText(url).then(() => {
+      showMgrToast('הקישור הועתק! שלח אותו לעובדים בוואטסאפ.', 'info');
+    }).catch(() => prompt('העתק את הקישור:', url));
+  }
+};
+
+window.setMgrLang = function(lang) {
+  mgrLang = lang;
+  document.getElementById('m-ru').classList.toggle('active', lang==='ru');
+  document.getElementById('m-en').classList.toggle('active', lang==='en');
+};
+
+function initRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('mgr-mic-lbl').textContent = 'דפדפן זה לא תומך בזיהוי קול — נסה Chrome';
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'he-IL';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      e.results[i].isFinal ? (final += t) : (interim += t);
+    }
+    const txt = final || interim;
+    if (txt) {
+      const el = document.getElementById('mgr-orig');
+      el.textContent = txt;
+      el.className = 'card-body' + (final ? '' : ' ph');
+    }
+    if (final && final.trim()) {
+      queueTranslation(final.trim());
+    }
+  };
+
+  let lastErrorCode = null;
+  recognition.onerror = (e) => {
+    console.error('SpeechRecognition error:', e.error);
+    lastErrorCode = e.error;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      isListening = false;
+      consecutiveFails = 0;
+      const btn = document.getElementById('mgr-mic');
+      btn.className = 'mic-btn idle';
+      document.getElementById('mgr-mic-lbl').textContent = 'לחץ להתחיל הקלטה';
+      document.getElementById('mgr-badge').className = 'badge-off';
+      document.getElementById('mgr-badge').textContent = 'לא פעיל';
+      showMgrToast('אין הרשאת מיקרופון (' + e.error + '). בדוק בסמל המנעול בשורת הכתובת שהמיקרופון מאופשר, ושאף תוכנה/טאב אחר לא תופס אותו.', 'err');
+    } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+      showMgrToast('שגיאת זיהוי קול: ' + e.error, 'err');
+    }
+  };
+
+  let consecutiveFails = 0;
+  let startedAt = 0;
+  recognition.onstart = () => { startedAt = Date.now(); };
+
+  recognition.onend = () => {
+    const ranFor = Date.now() - startedAt;
+    console.log('recognition ended. ran for ms:', ranFor, 'lastError:', lastErrorCode);
+    // נחשב כשל רק אם ה-recognition לא רץ אפילו שנייה שלמה
+    if (ranFor < 1000) {
+      consecutiveFails++;
+    } else {
+      consecutiveFails = 0;
+    }
+    if (consecutiveFails >= 3) {
+      isListening = false;
+      const btn = document.getElementById('mgr-mic');
+      btn.className = 'mic-btn idle';
+      document.getElementById('mgr-mic-lbl').textContent = 'ההקלטה נכשלה (קוד: ' + (lastErrorCode || 'לא ידוע') + '). בדוק מיקרופון ונסה שוב';
+      document.getElementById('mgr-badge').className = 'badge-off';
+      document.getElementById('mgr-badge').textContent = 'לא פעיל';
+      return;
+    }
+    if (isListening) {
+      try { recognition.start(); } catch(e) { isListening = false; console.error('restart failed:', e); }
+    }
+  };
+
+  const btn = document.getElementById('mgr-mic');
+  btn.disabled = false;
+  btn.className = 'mic-btn idle';
+  document.getElementById('mgr-mic-lbl').textContent = 'לחץ להתחיל הקלטה';
+}
+
+window.toggleMic = function() {
+  const btn = document.getElementById('mgr-mic');
+  const badge = document.getElementById('mgr-badge');
+  if (isListening) {
+    isListening = false;
+    try { recognition.stop(); } catch(e) {}
+    btn.className = 'mic-btn idle';
+    document.getElementById('mgr-mic-lbl').textContent = 'לחץ להתחיל הקלטה';
+    badge.className = 'badge-off';
+    badge.textContent = 'לא פעיל';
+  } else {
+    isListening = true;
+    try { recognition.start(); } catch(e) {}
+    btn.className = 'mic-btn recording';
+    document.getElementById('mgr-mic-lbl').innerHTML = '<span class="wave"><span></span><span></span><span></span></span> מקשיב — דבר עברית';
+    badge.className = 'badge-live';
+    badge.innerHTML = '<span class="dot pulse"></span> שידור חי';
+  }
+};
+
+// תרגום חינמי דרך MyMemory API — לא דורש מפתח, עובד מכל אתר
+async function translateViaMyMemory(text, targetLangCode) {
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=he|${targetLangCode}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (data?.responseData?.translatedText) {
+    return data.responseData.translatedText;
+  }
+  throw new Error('no translation returned');
+}
+
+// תור עיבוד — מבטיח שכל משפט שדובר מתורגם ומשודר, אפילו בדיבור רציף ומהיר
+let translationQueue = [];
+let processingQueue = false;
+
+function queueTranslation(text) {
+  translationQueue.push(text);
+  processQueue();
+}
+
+async function processQueue() {
+  if (processingQueue) return;
+  processingQueue = true;
+  while (translationQueue.length > 0) {
+    const text = translationQueue.shift();
+    await translateAndBroadcast(text);
+  }
+  processingQueue = false;
+}
+
+async function translateAndBroadcast(text) {
+  if (!text) return;
+  const langCode = mgrLang === 'ru' ? 'ru' : 'en';
+  try {
+    const trans = await translateViaMyMemory(text, langCode);
+    await broadcastToFirebase(text, trans, mgrLang);
+    addToMgrFeed(text, trans, mgrLang, Date.now());
+  } catch(e) {
+    showMgrToast('שגיאה בתרגום. בדוק חיבור אינטרנט.', 'err');
+  }
+}
+
+async function broadcastToFirebase(orig, trans, lang) {
+  if (!db) return;
+  try {
+    await push(ref(db, 'sessions/' + sessionCode + '/messages'), {
+      orig, trans, lang, ts: Date.now()
+    });
+  } catch(e) {
+    console.error('Firebase write error:', e);
+    showMgrToast('שגיאת רשת ב-Firebase: ' + (e.message || e), 'err');
+  }
+}
+
+function showMgrToast(msg, type='err') {
+  const el = document.getElementById('mgr-toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+// ── VIEWER ──
+window.goViewer = function() {
+  showScreen('s-viewer');
+  const p = new URLSearchParams(window.location.search);
+  const sess = p.get('session');
+  if (sess) {
+    document.getElementById('viewer-code').value = sess;
+    connectViewer();
+  }
+};
+
+window.setViewerLang = function(lang) {
+  if (lang === viewerLang) return;
+  viewerLang = lang;
+  document.getElementById('v-ru').classList.toggle('active', lang==='ru');
+  document.getElementById('v-en').classList.toggle('active', lang==='en');
+  retranslateVisibleFeed();
+};
+
+async function retranslateVisibleFeed() {
+  if (!db || !viewerCode) return;
+  // קרא מחדש את כל ההודעות מ-Firebase ותרגם לשפה הנבחרת
+  const items = document.querySelectorAll('#viewer-feed .feed-trans-card');
+  for (const item of items) {
+    const origEl = item.querySelector('.feed-orig');
+    const transEl = item.querySelector('.feed-trans');
+    const orig = origEl.textContent;
+    transEl.textContent = '…';
+    try {
+      const trans = await translateViaMyMemory(orig, viewerLang === 'ru' ? 'ru' : 'en');
+      transEl.textContent = trans;
+    } catch(e) { /* keep previous on failure */ }
+  }
+}
+
+window.connectViewer = function() {
+  if (!db) { showViewerToast('Firebase לא מוגדר. חזור לדף הבית.', 'err'); return; }
+  viewerCode = document.getElementById('viewer-code').value.trim().toUpperCase();
+  if (!viewerCode || viewerCode.length < 4) { showViewerToast('הכנס קוד תקין', 'err'); return; }
+
+  document.getElementById('viewer-form').style.display = 'none';
+  document.getElementById('viewer-connecting').style.display = 'block';
+  document.getElementById('viewer-sub').textContent = 'קוד: ' + viewerCode;
+  document.getElementById('viewer-feed').innerHTML = '';
+  seenMessageKeys.clear();
+
+  setTimeout(() => {
+    document.getElementById('viewer-connecting').style.display = 'none';
+    document.getElementById('viewer-live').style.display = 'block';
+    document.getElementById('viewer-bottom').style.display = 'block';
+    document.getElementById('viewer-badge').style.display = 'flex';
+    startFirebaseListener();
+  }, 800);
+};
+
+let seenMessageKeys = new Set();
+
+function startFirebaseListener() {
+  viewerRef = ref(db, 'sessions/' + viewerCode + '/messages');
+  viewerListener = onValue(viewerRef, (snapshot) => {
+    const data = snapshot.val();
+    if (!data) return;
+    document.getElementById('viewer-waiting').style.display = 'none';
+
+    // data is an object keyed by Firebase push-IDs, already in chronological order
+    Object.entries(data).forEach(([key, msg]) => {
+      if (seenMessageKeys.has(key)) return;
+      seenMessageKeys.add(key);
+      renderViewerMessage(key, msg);
+    });
+  }, (err) => {
+    showViewerToast('שגיאת Firebase: ' + err.message, 'err');
+  });
+}
+
+async function renderViewerMessage(key, msg) {
+  // הצג מקום-החזקה זמני בזמן שמתרגמים (אם שפת המנהל שונה משפת הצופה)
+  const feed = document.getElementById('viewer-feed');
+  const item = document.createElement('div');
+  item.className = 'feed-trans-card latest';
+  item.id = 'vmsg-' + key;
+  item.innerHTML = `
+    <div class="feed-time">${formatTime(msg.ts)}</div>
+    <div class="feed-orig">${escapeHtml(msg.orig)}</div>
+    <div class="feed-trans" dir="ltr">…</div>`;
+  feed.insertBefore(item, feed.firstChild);
+  document.querySelectorAll('.feed-trans-card.latest').forEach(el => { if (el !== item) el.classList.remove('latest'); });
+
+  let trans = msg.trans;
+  if (msg.lang !== viewerLang) {
+    try { trans = await translateViaMyMemory(msg.orig, viewerLang === 'ru' ? 'ru' : 'en'); }
+    catch(e) { trans = msg.trans; }
+  }
+  const el = document.getElementById('vmsg-' + key);
+  if (el) el.querySelector('.feed-trans').textContent = trans;
+}
+
+function formatTime(ts) {
+  const d = new Date(ts);
+  return d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+window.disconnectViewer = function() {
+  if (viewerRef && viewerListener) { off(viewerRef, 'value', viewerListener); }
+  viewerRef = null; viewerListener = null;
+  seenMessageKeys.clear();
+  document.getElementById('viewer-live').style.display = 'none';
+  document.getElementById('viewer-bottom').style.display = 'none';
+  document.getElementById('viewer-badge').style.display = 'none';
+  document.getElementById('viewer-form').style.display = 'block';
+  document.getElementById('viewer-sub').textContent = 'ממתין לחיבור';
+  document.getElementById('viewer-feed').innerHTML = '';
+  document.getElementById('viewer-waiting').style.display = 'block';
+};
+
+function showViewerToast(msg, type='err') {
+  const el = document.getElementById('viewer-toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+// ── MANAGER FEED ──
+function addToMgrFeed(orig, trans, lang, ts) {
+  document.getElementById('mgr-feed-empty').style.display = 'none';
+  const feed = document.getElementById('mgr-feed');
+  document.querySelectorAll('#mgr-feed .feed-trans-card.latest').forEach(el => el.classList.remove('latest'));
+  const item = document.createElement('div');
+  item.className = 'feed-trans-card latest';
+  item.innerHTML = `
+    <div class="feed-time">${formatTime(ts)}</div>
+    <div class="feed-orig">${escapeHtml(orig)}</div>
+    <div class="feed-trans" dir="ltr">${escapeHtml(trans)}</div>`;
+  feed.insertBefore(item, feed.firstChild);
+}
+
+window.clearTranscript = function() {
+  if (!confirm('לנקות את כל התמלול? פעולה זו תמחק את ההיסטוריה לכולם.')) return;
+  document.getElementById('mgr-feed').innerHTML = '';
+  document.getElementById('mgr-feed-empty').style.display = 'block';
+  if (db && sessionCode) {
+    set(ref(db, 'sessions/' + sessionCode + '/messages'), null).catch(()=>{});
+  }
+};
+
+// ── STOP ALL ──
+function stopAll() {
+  if (recognition) { try { recognition.stop(); } catch(e) {} recognition = null; }
+  isListening = false;
+  if (viewerRef && viewerListener) { off(viewerRef, 'value', viewerListener); }
+  viewerRef = null; viewerListener = null;
+}
+
+// ── INIT ──
+const savedUrl = loadFbUrl();
+if (savedUrl) initFirebase(savedUrl);
+updateHomeNote();
+
+const urlSession = new URLSearchParams(window.location.search).get('session');
+if (urlSession) { window.goViewer(); }
+</script>
+</body>
+</html>
