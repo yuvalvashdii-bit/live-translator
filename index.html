@@ -473,17 +473,21 @@ function initRecognition() {
 
   let consecutiveFails = 0;
   let startedAt = 0;
-  recognition.onstart = () => { startedAt = Date.now(); };
+  recognition.onstart = () => { startedAt = Date.now(); lastErrorCode = null; };
 
   recognition.onend = () => {
     const ranFor = Date.now() - startedAt;
     console.log('recognition ended. ran for ms:', ranFor, 'lastError:', lastErrorCode);
-    // נחשב כשל רק אם ה-recognition לא רץ אפילו שנייה שלמה
-    if (ranFor < 1000) {
+
+    // 'aborted' הוא קוד שגרתי שקורה כל פעם שהדפדפן סוגר משפט ומתחיל הבא - לא כשל אמיתי
+    const isRealFailure = lastErrorCode && lastErrorCode !== 'aborted' && lastErrorCode !== 'no-speech';
+
+    if (isRealFailure && ranFor < 1000) {
       consecutiveFails++;
     } else {
       consecutiveFails = 0;
     }
+
     if (consecutiveFails >= 3) {
       isListening = false;
       const btn = document.getElementById('mgr-mic');
@@ -494,7 +498,11 @@ function initRecognition() {
       return;
     }
     if (isListening) {
-      try { recognition.start(); } catch(e) { isListening = false; console.error('restart failed:', e); }
+      setTimeout(() => {
+        if (isListening) {
+          try { recognition.start(); } catch(e) { isListening = false; console.error('restart failed:', e); }
+        }
+      }, 250);
     }
   };
 
