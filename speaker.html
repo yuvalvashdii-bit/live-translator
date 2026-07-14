@@ -1,0 +1,274 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסך הדובר — תרגום חי</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: radial-gradient(1000px 500px at 50% -10%, #1b2a4a, #0b1120 55%);
+    color: #e8eefc; padding: 20px; display: flex; justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 560px; }
+  h1 { font-size: 22px; margin: 6px 0 18px; text-align: center; }
+  .panel {
+    background: #111a2e; border: 1px solid #23324f; border-radius: 16px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  label.h { display:block; color:#9fb0d3; font-size:13px; margin-bottom:8px; font-weight:700;}
+  .linkrow { display:flex; gap:8px; }
+  input.link {
+    flex:1; background:#0b1324; border:1px solid #2a3a5c; color:#cfe0ff;
+    border-radius:10px; padding:12px; font-size:13px; direction:ltr; text-align:left;
+  }
+  button {
+    border:0; border-radius:10px; padding:12px 16px; font-size:15px; font-weight:700;
+    cursor:pointer; color:#fff; background:#2563eb; white-space:nowrap;
+  }
+  button.copy { background:#334155; }
+  button:disabled { opacity:.5; cursor:default; }
+  .mic {
+    width:100%; padding:20px; font-size:19px; border-radius:14px;
+    background:linear-gradient(135deg,#22c55e,#16a34a);
+  }
+  .mic.rec { background:linear-gradient(135deg,#ef4444,#dc2626); }
+  .status { text-align:center; color:#9fb0d3; font-size:13px; margin:12px 0; min-height:18px;}
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#64748b; margin-inline-start:6px; vertical-align:middle;}
+  .dot.on { background:#22c55e; box-shadow:0 0 10px #22c55e; }
+  .dot.rec { background:#ef4444; box-shadow:0 0 10px #ef4444; animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .meter { height:8px; background:#0b1324; border-radius:6px; overflow:hidden; margin-top:10px;}
+  .meter > i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#eab308,#ef4444); transition:width .08s;}
+  #transcript {
+    background:#0b1324; border:1px solid #23324f; border-radius:12px; padding:14px;
+    min-height:120px; max-height:38vh; overflow:auto; line-height:1.7; font-size:16px;
+  }
+  #transcript .seg { padding:4px 0; border-bottom:1px dashed #1e2b46; }
+  .hint { color:#7c8bb0; font-size:12px; margin-top:8px; line-height:1.5; }
+  .viewers { color:#9fb0d3; font-size:13px; text-align:center; margin-top:6px;}
+</style>
+<div class="wrap" dir="rtl">
+  <h1>🎙️ מסך הדובר</h1>
+
+  <div class="panel">
+    <label class="h">קישור לצופים — שלח למי שיצפה בתרגום</label>
+    <div class="linkrow">
+      <input class="link" id="viewerLink" readonly>
+      <button class="copy" id="copyBtn">העתק</button>
+    </div>
+    <div class="hint">כל מי שיפתח את הקישור יבחר שפה ויראה את התרגום החי שלך.</div>
+  </div>
+
+  <div class="panel">
+    <button class="mic" id="micBtn">▶️ התחל להקליט</button>
+    <div class="status"><span id="connState">מתחבר…</span> <span class="dot" id="dot"></span></div>
+    <div class="meter"><i id="meterBar"></i></div>
+    <div class="hint">דבר בעברית בקצב טבעי. התרגום נשלח לצופים במקטעים קצרים לפי הפסקות בדיבור.</div>
+  </div>
+
+  <div class="panel">
+    <label class="h">מה שנקלט (עברית)</label>
+    <div id="transcript"></div>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const sessionId = params.get('s');
+const token = params.get('t');
+
+if (!sessionId || !token) {
+  document.body.innerHTML = '<p style="margin:auto;text-align:center">קישור שידור לא תקין. חזור לדף הבית והתחל שידור חדש.</p>';
+}
+
+// Viewer link (no token — viewers must not be able to broadcast).
+const viewerUrl = `${location.origin}/watch.html?s=${encodeURIComponent(sessionId)}`;
+document.getElementById('viewerLink').value = viewerUrl;
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(viewerUrl); } catch {}
+  const b = document.getElementById('copyBtn');
+  b.textContent = 'הועתק ✓';
+  setTimeout(() => (b.textContent = 'העתק'), 1500);
+});
+
+const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+const wsUrl = `${wsProto}://${location.host}/ws/speak?s=${encodeURIComponent(sessionId)}&t=${encodeURIComponent(token)}`;
+
+const dot = document.getElementById('dot');
+const connState = document.getElementById('connState');
+const micBtn = document.getElementById('micBtn');
+const meterBar = document.getElementById('meterBar');
+const transcriptEl = document.getElementById('transcript');
+
+let ws = null, wsOpen = false;
+let audioCtx = null, mediaStream = null, processor = null, sourceNode = null;
+let recording = false;
+
+// VAD / chunking parameters (seconds).
+const MIN_DUR = 1.2;      // don't flush shorter than this
+const MAX_DUR = 5.0;      // force flush at this length
+const SILENCE_FLUSH = 0.35; // trailing silence that triggers a flush
+const SILENCE_RMS = 0.009;  // below this = "silence"
+const TARGET_RATE = 16000;
+
+let buffers = [];         // Float32Array frames at input rate
+let bufferedSamples = 0;
+let silentSeconds = 0;
+let maxRms = 0;
+let inputRate = 48000;
+
+function connect() {
+  ws = new WebSocket(wsUrl);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { wsOpen = true; setConn('מחובר', 'on'); };
+  ws.onclose = () => { wsOpen = false; setConn('החיבור נסגר — מנסה שוב…', ''); setTimeout(connect, 1500); };
+  ws.onerror = () => {};
+  ws.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'error') setConn('שגיאה: ' + m.message, '');
+      if (m.type === 'ready') setConn('מחובר — מוכן לשידור', 'on');
+      if (m.type === 'source') addSegment(m.text);
+    } catch {}
+  };
+}
+function setConn(text, state) {
+  connState.textContent = text;
+  dot.className = 'dot' + (recording ? ' rec' : (state ? ' ' + state : ''));
+}
+function addSegment(text) {
+  const div = document.createElement('div');
+  div.className = 'seg';
+  div.textContent = text;
+  transcriptEl.appendChild(div);
+  transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+connect();
+
+micBtn.addEventListener('click', () => (recording ? stop() : start()));
+
+async function start() {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (e) {
+    alert('לא ניתן לגשת למיקרופון. ודא שאישרת הרשאה. (באייפון דרוש חיבור מאובטח HTTPS)');
+    return;
+  }
+  // iOS requires AudioContext to start after a user gesture.
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
+  inputRate = audioCtx.sampleRate;
+
+  sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+  processor = audioCtx.createScriptProcessor(4096, 1, 1);
+  processor.onaudioprocess = onAudio;
+  sourceNode.connect(processor);
+  // Must connect to destination for the callback to fire; output stays silent.
+  const sink = audioCtx.createGain();
+  sink.gain.value = 0;
+  processor.connect(sink);
+  sink.connect(audioCtx.destination);
+
+  buffers = []; bufferedSamples = 0; silentSeconds = 0; maxRms = 0;
+  recording = true;
+  micBtn.textContent = '⏹️ עצור';
+  micBtn.classList.add('rec');
+  setConn(wsOpen ? 'משדר…' : 'מתחבר…', 'on');
+}
+
+function stop() {
+  recording = false;
+  flush(true); // send whatever is left
+  try { processor && (processor.onaudioprocess = null); } catch {}
+  try { sourceNode && sourceNode.disconnect(); } catch {}
+  try { processor && processor.disconnect(); } catch {}
+  try { mediaStream && mediaStream.getTracks().forEach((t) => t.stop()); } catch {}
+  try { audioCtx && audioCtx.close(); } catch {}
+  meterBar.style.width = '0%';
+  micBtn.textContent = '▶️ התחל להקליט';
+  micBtn.classList.remove('rec');
+  setConn('מחובר — השידור מושהה', 'on');
+}
+
+function onAudio(e) {
+  if (!recording) return;
+  const input = e.inputBuffer.getChannelData(0);
+  // RMS for VAD + meter.
+  let sum = 0;
+  for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+  const rms = Math.sqrt(sum / input.length);
+  meterBar.style.width = Math.min(100, rms * 400) + '%';
+
+  buffers.push(new Float32Array(input));
+  bufferedSamples += input.length;
+  const frameDur = input.length / inputRate;
+  if (rms < SILENCE_RMS) silentSeconds += frameDur;
+  else { silentSeconds = 0; if (rms > maxRms) maxRms = rms; }
+
+  const dur = bufferedSamples / inputRate;
+  if ((dur >= MIN_DUR && silentSeconds >= SILENCE_FLUSH) || dur >= MAX_DUR) {
+    flush(false);
+  }
+}
+
+function flush(force) {
+  const dur = bufferedSamples / inputRate;
+  const hadSpeech = maxRms >= SILENCE_RMS * 1.6;
+  // Reset accumulators up front.
+  const chunk = buffers;
+  buffers = []; bufferedSamples = 0; silentSeconds = 0; const speech = hadSpeech; maxRms = 0;
+
+  if (!speech || dur < 0.5) return;            // skip silence-only chunks
+  if (!wsOpen || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+  // Concatenate frames.
+  let total = 0; for (const b of chunk) total += b.length;
+  const merged = new Float32Array(total);
+  let off = 0; for (const b of chunk) { merged.set(b, off); off += b.length; }
+
+  const down = downsample(merged, inputRate, TARGET_RATE);
+  const wav = encodeWAV(down, TARGET_RATE);
+  try { ws.send(wav); } catch {}
+}
+
+function downsample(buffer, inRate, outRate) {
+  if (outRate >= inRate) return buffer;
+  const ratio = inRate / outRate;
+  const newLen = Math.round(buffer.length / ratio);
+  const result = new Float32Array(newLen);
+  let iOut = 0, iBuf = 0;
+  while (iOut < newLen) {
+    const next = Math.round((iOut + 1) * ratio);
+    let acc = 0, cnt = 0;
+    for (let i = iBuf; i < next && i < buffer.length; i++) { acc += buffer[i]; cnt++; }
+    result[iOut++] = cnt ? acc / cnt : 0;
+    iBuf = next;
+  }
+  return result;
+}
+
+function encodeWAV(samples, rate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE');
+  w(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  w(36, 'data'); view.setUint32(40, samples.length * 2, true);
+  let o = 44;
+  for (let i = 0; i < samples.length; i++) {
+    let s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    o += 2;
+  }
+  return buf;
+}
+
+// Optional: mirror what viewers see (Hebrew) isn't sent back to speaker to save bandwidth;
+// speaker sees a simple confirmation the audio is flowing via the meter + status.
+window.addEventListener('beforeunload', () => { if (recording) stop(); });
+</script>

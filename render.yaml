@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: speech-translate
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SOURCE_LANG
+        value: he
